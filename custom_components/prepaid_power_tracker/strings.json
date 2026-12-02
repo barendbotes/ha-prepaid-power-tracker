@@ -1,0 +1,46 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Prepaid Power Tracker Setup",
+        "description": "Assign your two smart meters to Household 1 and Household 2. You can leave Household 2's power sensor blank for now and add it later under Configure.",
+        "data": {
+          "household_1_name": "Household 1 Name",
+          "household_1_power_entity": "Household 1 Power Sensor (W)",
+          "household_1_initial_units": "Household 1 Starting Units (kWh)",
+          "household_2_name": "Household 2 Name",
+          "household_2_power_entity": "Household 2 Power Sensor (W, optional)",
+          "household_2_initial_units": "Household 2 Starting Units (kWh)",
+          "currency": "Currency Symbol",
+          "low_balance_threshold": "Low Combined Balance Threshold (kWh)"
+        }
+      }
+    },
+    "error": {
+      "name_required": "Household name cannot be blank.",
+      "same_sensor": "Household 1 and Household 2 cannot use the same power sensor."
+    },
+    "abort": {
+      "already_configured": "Prepaid Power Tracker is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Configure Prepaid Power Tracker",
+        "description": "Update household names, attach or swap smart meter power sensors, or change alert thresholds without losing saved balances or purchase history.",
+        "data": {
+          "household_1_name": "Household 1 Name",
+          "household_1_power_entity": "Household 1 Power Sensor (W)",
+          "household_2_name": "Household 2 Name",
+          "household_2_power_entity": "Household 2 Power Sensor (W, optional)",
+          "currency": "Currency Symbol",
+          "low_balance_threshold": "Low Combined Balance Threshold (kWh)"
+        }
+      }
+    },
+    "error": {
+      "same_sensor": "Household 1 and Household 2 cannot use the same power sensor."
+    }
+  }
+}

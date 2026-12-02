@@ -1,0 +1,110 @@
+record_purchase:
+  name: Record Power Purchase
+  description: Credit purchased prepaid electricity units (kWh) to a household and add an entry to the purchase ledger. Automatically records the logged-in Home Assistant user.
+  fields:
+    household:
+      name: Household
+      description: Which household purchased the electricity units.
+      required: true
+      selector:
+        select:
+          options:
+            - label: Household 1
+              value: household_1
+            - label: Household 2
+              value: household_2
+    units:
+      name: Units (kWh)
+      description: Number of kWh / prepaid units purchased.
+      required: true
+      example: 250.5
+      selector:
+        number:
+          min: 0.1
+          max: 100000
+          step: 0.1
+          unit_of_measurement: kWh
+          mode: box
+    cost:
+      name: Cost
+      description: Optional purchase amount (e.g., Rand).
+      required: false
+      example: 1000
+      selector:
+        number:
+          min: 0
+          max: 1000000
+          step: 0.01
+          mode: box
+    note:
+      name: Note / Voucher Reference
+      description: Optional note or prepaid voucher reference.
+      required: false
+      example: "Eskom prepaid voucher"
+      selector:
+        text:
+
+delete_purchase:
+  name: Undo / Delete Purchase
+  description: Remove a purchase entry from the ledger and reverse its units and cost from that household's balance.
+  fields:
+    purchase_id:
+      name: Purchase ID
+      description: The 10-character ID of the purchase record to undo.
+      required: true
+      selector:
+        text:
+
+calibrate_meter:
+  name: Calibrate to Physical Prepaid Meter
+  description: Reconcile combined tracked units against the actual reading on your municipal prepaid meter.
+  fields:
+    actual_meter_units:
+      name: Actual Meter Units (kWh)
+      description: The current remaining units shown on the physical prepaid meter.
+      required: true
+      example: 142.8
+      selector:
+        number:
+          min: 0
+          max: 100000
+          step: 0.1
+          unit_of_measurement: kWh
+          mode: box
+    split_mode:
+      name: Drift Split Mode
+      description: How to divide any small sub-meter drift between the two households.
+      required: false
+      default: proportional
+      selector:
+        select:
+          options:
+            - label: Proportional to usage since last calibration
+              value: proportional
+            - label: Equal (50/50)
+              value: equal
+
+set_balance:
+  name: Set Household Balance
+  description: Manually set a household's remaining units balance (useful for initial setup or corrections).
+  fields:
+    household:
+      name: Household
+      required: true
+      selector:
+        select:
+          options:
+            - label: Household 1
+              value: household_1
+            - label: Household 2
+              value: household_2
+    units:
+      name: Remaining Units (kWh)
+      required: true
+      selector:
+        number:
+          min: -10000
+          max: 100000
+          step: 0.1
+          unit_of_measurement: kWh
+          mode: box
