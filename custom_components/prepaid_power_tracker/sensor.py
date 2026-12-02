@@ -218,6 +218,8 @@ class NextToPaySensor(PrepaidPowerBaseSensor):
                 "monthly_history": hh.monthly_history,
             }
 
+        pending = [p.to_dict() for p in engine.get_pending_vouchers()]
+
         return {
             "next_household_id": nxt["next_household_id"],
             "difference_kwh": nxt["difference_kwh"],
@@ -227,6 +229,9 @@ class NextToPaySensor(PrepaidPowerBaseSensor):
             "is_low_balance": combined <= engine.low_balance_threshold,
             "currency": engine.currency,
             "households": households_summary,
+            "user_household_map": self.coordinator.get_user_household_map(),
+            "pending_vouchers": pending,
+            "pending_count": len(pending),
             "recent_purchases": [p.to_dict() for p in engine.purchases[:30]],
             "last_calibration": engine.last_calibration,
         }

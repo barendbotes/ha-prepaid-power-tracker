@@ -23,6 +23,8 @@ from .const import (
     ATTR_NOTE,
     ATTR_PURCHASE_ID,
     ATTR_SPLIT_MODE,
+    ATTR_STATUS,
+    ATTR_TOKEN,
     ATTR_UNITS,
     CARD_FILENAME,
     CARD_URL,
@@ -30,11 +32,14 @@ from .const import (
     HOUSEHOLD_IDS,
     SERVICE_CALIBRATE_METER,
     SERVICE_DELETE_PURCHASE,
+    SERVICE_MARK_VOUCHER_LOADED,
     SERVICE_RECORD_PURCHASE,
     SERVICE_SET_BALANCE,
     SPLIT_MODE_EQUAL,
     SPLIT_MODE_PROPORTIONAL,
+    STATUS_LOADED,
     VERSION,
+    VOUCHER_STATUSES,
 )
 from .coordinator import PrepaidPowerCoordinator
 
@@ -48,6 +53,14 @@ SERVICE_RECORD_PURCHASE_SCHEMA = vol.Schema(
         vol.Required(ATTR_UNITS): vol.All(vol.Coerce(float), vol.Range(min=0.001)),
         vol.Optional(ATTR_COST): vol.All(vol.Coerce(float), vol.Range(min=0.0)),
         vol.Optional(ATTR_NOTE, default=""): cv.string,
+        vol.Optional(ATTR_TOKEN, default=""): cv.string,
+        vol.Optional(ATTR_STATUS, default=STATUS_LOADED): vol.In(VOUCHER_STATUSES),
+    }
+)
+
+SERVICE_MARK_VOUCHER_LOADED_SCHEMA = vol.Schema(
+    {
+        vol.Required(ATTR_PURCHASE_ID): cv.string,
     }
 )
 
@@ -127,8 +140,21 @@ def _async_register_services(hass: HomeAssistant) -> None:
                 units=call.data[ATTR_UNITS],
                 cost=call.data.get(ATTR_COST),
                 note=call.data.get(ATTR_NOTE, ""),
+                token=call.data.get(ATTR_TOKEN, ""),
+                status=call.data.get(ATTR_STATUS, STATUS_LOADED),
                 submitted_by=submitted_by,
                 user_id=call.context.user_id,
+            )
+        except ValueError as err:
+            raise HomeAssistantError(str(err)) from err
+
+    async def handle_mark_voucher_loaded(call: ServiceCall) -> None:
+        coordinator = _get_coordinator(hass)
+        loaded_by = await _async_resolve_username(hass, call)
+        try:
+            await coordinator.async_mark_voucher_loaded(
+                purchase_id=call.data[ATTR_PURCHASE_ID],
+                loaded_by=loaded_by,
             )
         except ValueError as err:
             raise HomeAssistantError(str(err)) from err
@@ -167,6 +193,12 @@ def _async_register_services(hass: HomeAssistant) -> None:
         SERVICE_RECORD_PURCHASE,
         handle_record_purchase,
         schema=SERVICE_RECORD_PURCHASE_SCHEMA,
+    )
+    hass.services.async_register(
+        DOMAIN,
+        SERVICE_MARK_VOUCHER_LOADED,
+        handle_mark_voucher_loaded,
+        schema=SERVICE_MARK_VOUCHER_LOADED_SCHEMA,
     )
     hass.services.async_register(
         DOMAIN,

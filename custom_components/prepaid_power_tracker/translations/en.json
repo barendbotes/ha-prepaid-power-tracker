@@ -3,14 +3,16 @@
     "step": {
       "user": {
         "title": "Prepaid Power Tracker Setup",
-        "description": "Assign your two smart meters to Household 1 and Household 2. You can leave Household 2's power sensor blank for now and add it later under Configure.",
+        "description": "Assign your two smart meters to Household 1 (physical meter host) and Household 2. You can optionally map Home Assistant users so the purchase form auto-selects their household.",
         "data": {
-          "household_1_name": "Household 1 Name",
+          "household_1_name": "Household 1 Name (Meter Host)",
           "household_1_power_entity": "Household 1 Power Sensor (W)",
           "household_1_initial_units": "Household 1 Starting Units (kWh)",
+          "household_1_user_id": "Household 1 Home Assistant User (optional)",
           "household_2_name": "Household 2 Name",
           "household_2_power_entity": "Household 2 Power Sensor (W, optional)",
           "household_2_initial_units": "Household 2 Starting Units (kWh)",
+          "household_2_user_id": "Household 2 Home Assistant User (optional)",
           "currency": "Currency Symbol",
           "low_balance_threshold": "Low Combined Balance Threshold (kWh)"
         }
@@ -28,12 +30,14 @@
     "step": {
       "init": {
         "title": "Configure Prepaid Power Tracker",
-        "description": "Update household names, attach or swap smart meter power sensors, or change alert thresholds without losing saved balances or purchase history.",
+        "description": "Update household names, attach or swap smart meter sensors, map HA users to households, or change thresholds without losing saved balances or ledger history.",
         "data": {
-          "household_1_name": "Household 1 Name",
+          "household_1_name": "Household 1 Name (Meter Host)",
           "household_1_power_entity": "Household 1 Power Sensor (W)",
+          "household_1_user_id": "Household 1 Home Assistant User (optional)",
           "household_2_name": "Household 2 Name",
           "household_2_power_entity": "Household 2 Power Sensor (W, optional)",
+          "household_2_user_id": "Household 2 Home Assistant User (optional)",
           "currency": "Currency Symbol",
           "low_balance_threshold": "Low Combined Balance Threshold (kWh)"
         }

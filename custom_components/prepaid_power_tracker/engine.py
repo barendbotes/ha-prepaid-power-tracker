@@ -1,8 +1,8 @@
 """Pure-Python core engine for Prepaid Power Tracker.
 
 Handles Left Riemann Sum kWh integration, monthly rollover, prepaid unit
-balance tracking, purchase ledger management, meter calibration, and
-'Next to Pay' calculation with zero Home Assistant runtime dependency.
+balance tracking, pending/loaded voucher ledger management, meter calibration,
+and 'Next to Pay' calculation with zero Home Assistant runtime dependency.
 """
 
 from __future__ import annotations
@@ -20,7 +20,20 @@ from .const import (
     MAX_LEDGER_ENTRIES,
     SPLIT_MODE_EQUAL,
     SPLIT_MODE_PROPORTIONAL,
+    STATUS_LOADED,
+    STATUS_PENDING,
+    VOUCHER_STATUSES,
 )
+
+
+def normalize_voucher_token(token: str) -> str:
+    """Strip whitespace/hyphens from a prepaid token and format cleanly in groups of 4."""
+    cleaned = "".join(ch for ch in token.strip() if ch.isalnum())
+    if not cleaned:
+        return ""
+    if cleaned.isdigit() and len(cleaned) >= 12:
+        return " ".join(cleaned[i : i + 4] for i in range(0, len(cleaned), 4))
+    return token.strip()
 
 
 @dataclass
@@ -73,7 +86,7 @@ class HouseholdState:
 
 @dataclass
 class PurchaseRecord:
-    """Single power purchase / top-up ledger record."""
+    """Single power purchase / voucher ledger record."""
 
     id: str
     timestamp: str
@@ -84,6 +97,10 @@ class PurchaseRecord:
     note: str
     submitted_by: str
     user_id: str | None = None
+    token: str = ""
+    status: str = STATUS_LOADED
+    loaded_by: str | None = None
+    loaded_at: str | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -100,6 +117,10 @@ class PurchaseRecord:
             note=str(data.get("note", "")),
             submitted_by=str(data.get("submitted_by", "Unknown")),
             user_id=data.get("user_id"),
+            token=str(data.get("token", "")),
+            status=str(data.get("status", STATUS_LOADED)),
+            loaded_by=data.get("loaded_by"),
+            loaded_at=data.get("loaded_at"),
         )
 
 
@@ -153,7 +174,6 @@ class PrepaidPowerEngine:
             return False
         if hh.current_month != month_key:
             hh.monthly_history[hh.current_month] = round(hh.monthly_kwh, 4)
-            # Keep last 24 months of history
             if len(hh.monthly_history) > 24:
                 oldest_keys = sorted(hh.monthly_history.keys())[:-24]
                 for key in oldest_keys:
@@ -177,10 +197,7 @@ class PrepaidPowerEngine:
         power_w: float | None,
         now: datetime,
     ) -> float:
-        """Integrate power (W) using Left Riemann Sum and deduct kWh from remaining units.
-
-        Returns the delta kWh integrated on this step.
-        """
+        """Integrate power (W) using Left Riemann Sum and deduct kWh from remaining units."""
         if household_id not in self.households:
             raise ValueError(f"Unknown household_id: {household_id}")
 
@@ -199,7 +216,6 @@ class PrepaidPowerEngine:
                 hh.remaining_units -= delta_kwh
 
         if power_w is None or power_w < 0:
-            # Sensor unavailable or invalid: pause integration until next valid reading
             hh.last_power_w = None
             hh.last_update_ts = now_ts
         else:
@@ -215,31 +231,42 @@ class PrepaidPowerEngine:
         now: datetime,
         cost: float | None = None,
         note: str = "",
+        token: str = "",
+        status: str = STATUS_LOADED,
         submitted_by: str = "System",
         user_id: str | None = None,
     ) -> PurchaseRecord:
-        """Credit purchased units (kWh) to a household and append to the ledger."""
+        """Record a prepaid voucher either as 'pending' (awaiting meter entry) or 'loaded'."""
         if household_id not in self.households:
             raise ValueError(f"Unknown household_id: {household_id}")
         if units <= 0:
             raise ValueError("Purchased units must be greater than 0")
         if cost is not None and cost < 0:
             raise ValueError("Cost cannot be negative")
+        if status not in VOUCHER_STATUSES:
+            raise ValueError(f"Invalid status: {status}")
 
         hh = self.households[household_id]
         self._ensure_month(hh, now)
 
         units_val = float(units)
         cost_val = None if cost is None else float(cost)
+        iso_now = now.isoformat(timespec="seconds")
 
-        hh.remaining_units += units_val
-        hh.purchased_total_kwh += units_val
-        if cost_val is not None:
-            hh.purchased_total_cost += cost_val
+        loaded_by: str | None = None
+        loaded_at: str | None = None
+
+        if status == STATUS_LOADED:
+            hh.remaining_units += units_val
+            hh.purchased_total_kwh += units_val
+            if cost_val is not None:
+                hh.purchased_total_cost += cost_val
+            loaded_by = submitted_by
+            loaded_at = iso_now
 
         record = PurchaseRecord(
             id=uuid.uuid4().hex[:10],
-            timestamp=now.isoformat(timespec="seconds"),
+            timestamp=iso_now,
             household_id=household_id,
             household_name=hh.name,
             units=round(units_val, 3),
@@ -247,6 +274,10 @@ class PrepaidPowerEngine:
             note=note.strip(),
             submitted_by=submitted_by,
             user_id=user_id,
+            token=normalize_voucher_token(token),
+            status=status,
+            loaded_by=loaded_by,
+            loaded_at=loaded_at,
         )
         self.purchases.insert(0, record)
         if len(self.purchases) > MAX_LEDGER_ENTRIES:
@@ -254,23 +285,53 @@ class PrepaidPowerEngine:
 
         return record
 
+    def mark_voucher_loaded(
+        self,
+        purchase_id: str,
+        now: datetime,
+        loaded_by: str = "System",
+    ) -> PurchaseRecord:
+        """Mark a pending voucher as loaded on the physical meter and credit units."""
+        for rec in self.purchases:
+            if rec.id == purchase_id:
+                if rec.status == STATUS_LOADED:
+                    raise ValueError(f"Voucher {purchase_id} is already marked loaded")
+                hh = self.households.get(rec.household_id)
+                if hh is None:
+                    raise ValueError(f"Unknown household_id: {rec.household_id}")
+                self._ensure_month(hh, now)
+                hh.remaining_units += rec.units
+                hh.purchased_total_kwh += rec.units
+                if rec.cost is not None:
+                    hh.purchased_total_cost += rec.cost
+                rec.status = STATUS_LOADED
+                rec.loaded_by = loaded_by
+                rec.loaded_at = now.isoformat(timespec="seconds")
+                return rec
+        raise ValueError(f"Purchase ID not found: {purchase_id}")
+
     def delete_purchase(self, purchase_id: str) -> PurchaseRecord:
-        """Undo a purchase record by ID, reversing its units and cost."""
+        """Undo/cancel a purchase record by ID. Only reverses balance if already loaded."""
         for idx, rec in enumerate(self.purchases):
             if rec.id == purchase_id:
                 removed = self.purchases.pop(idx)
-                hh = self.households.get(removed.household_id)
-                if hh is not None:
-                    hh.remaining_units -= removed.units
-                    hh.purchased_total_kwh = max(
-                        0.0, hh.purchased_total_kwh - removed.units
-                    )
-                    if removed.cost is not None:
-                        hh.purchased_total_cost = max(
-                            0.0, hh.purchased_total_cost - removed.cost
+                if removed.status == STATUS_LOADED:
+                    hh = self.households.get(removed.household_id)
+                    if hh is not None:
+                        hh.remaining_units -= removed.units
+                        hh.purchased_total_kwh = max(
+                            0.0, hh.purchased_total_kwh - removed.units
                         )
+                        if removed.cost is not None:
+                            hh.purchased_total_cost = max(
+                                0.0, hh.purchased_total_cost - removed.cost
+                            )
                 return removed
         raise ValueError(f"Purchase ID not found: {purchase_id}")
+
+    def get_pending_vouchers(self) -> list[PurchaseRecord]:
+        """Return all vouchers awaiting physical entry on the prepaid meter."""
+        return [p for p in self.purchases if p.status == STATUS_PENDING]
 
     def set_balance(
         self,
@@ -293,12 +354,7 @@ class PrepaidPowerEngine:
         split_mode: str = SPLIT_MODE_PROPORTIONAL,
         submitted_by: str = "System",
     ) -> dict[str, Any]:
-        """Reconcile combined remaining units against the physical prepaid meter.
-
-        Any drift (actual - tracked_combined) is split between the two households
-        proportionally to usage since last calibration (falling back to equal split
-        if neither has recorded usage yet) or equally when split_mode='equal'.
-        """
+        """Reconcile combined remaining units against the physical prepaid meter."""
         if actual_meter_units < 0:
             raise ValueError("Actual meter units cannot be negative")
 
@@ -384,7 +440,6 @@ class PrepaidPowerEngine:
         if total_monthly <= 0.01:
             return None
 
-        # Elapsed days in the current month (at least 1 hour to avoid division noise)
         month_start = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
         elapsed_days = max((now - month_start).total_seconds() / 86400.0, 1.0 / 24.0)
         daily_rate = total_monthly / elapsed_days
@@ -408,7 +463,6 @@ class PrepaidPowerEngine:
         for hid in HOUSEHOLD_IDS:
             if hid in stored_hh:
                 loaded = HouseholdState.from_dict(stored_hh[hid])
-                # Preserve current configured display name
                 loaded.name = self.households[hid].name
                 self.households[hid] = loaded
         self.purchases = [

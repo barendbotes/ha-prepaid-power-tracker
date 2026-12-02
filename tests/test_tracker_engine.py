@@ -199,3 +199,58 @@ def test_estimate_days_remaining() -> None:
 
     est = engine.estimate_days_remaining(t1)
     assert est == pytest.approx(8.0)
+
+
+def test_pending_voucher_lifecycle_and_token_formatting() -> None:
+    engine = PrepaidPowerEngine("Botes Household", "Hugo Household", 20.0, 5.0)
+    t0 = _dt(hour=10)
+    t1 = _dt(hour=10, minute=15)
+
+    # Household 2 submits a pending voucher with a 20-digit token
+    pending = engine.record_purchase(
+        household_id=H2,
+        units=250.0,
+        now=t0,
+        cost=950.0,
+        token="1234-5678-9012-3456-7890",
+        status=CONST.STATUS_PENDING,
+        submitted_by="Hugo",
+        user_id="uid_hugo",
+    )
+    assert pending.status == CONST.STATUS_PENDING
+    assert pending.token == "1234 5678 9012 3456 7890"
+    assert pending.loaded_by is None
+    # Pending voucher must NOT credit balance yet
+    assert engine.households[H2].remaining_units == pytest.approx(5.0)
+    assert engine.households[H2].purchased_total_kwh == pytest.approx(0.0)
+    assert len(engine.get_pending_vouchers()) == 1
+
+    # Household 1 types token into physical meter and marks it loaded
+    loaded = engine.mark_voucher_loaded(pending.id, now=t1, loaded_by="Barend")
+    assert loaded.status == CONST.STATUS_LOADED
+    assert loaded.loaded_by == "Barend"
+    assert loaded.loaded_at == t1.isoformat(timespec="seconds")
+    assert engine.households[H2].remaining_units == pytest.approx(255.0)
+    assert engine.households[H2].purchased_total_kwh == pytest.approx(250.0)
+    assert engine.households[H2].purchased_total_cost == pytest.approx(950.0)
+    assert len(engine.get_pending_vouchers()) == 0
+    assert engine.get_next_to_pay()["next_household_id"] == H1
+
+
+def test_cancel_pending_voucher_does_not_alter_balance() -> None:
+    engine = PrepaidPowerEngine("Botes Household", "Hugo Household", 20.0, 5.0)
+    rec = engine.record_purchase(
+        household_id=H2,
+        units=100.0,
+        now=_dt(),
+        cost=400.0,
+        token="11112222333344445555",
+        status=CONST.STATUS_PENDING,
+        submitted_by="Hugo",
+    )
+    assert engine.households[H2].remaining_units == pytest.approx(5.0)
+
+    engine.delete_purchase(rec.id)
+    assert engine.households[H2].remaining_units == pytest.approx(5.0)
+    assert len(engine.purchases) == 0
+

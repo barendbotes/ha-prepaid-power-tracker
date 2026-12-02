@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "prepaid_power_tracker"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 
 STORAGE_KEY = f"{DOMAIN}.storage"
 STORAGE_VERSION = 1
@@ -16,10 +16,12 @@ CARD_URL = f"{FRONTEND_URL_BASE}/{CARD_FILENAME}"
 CONF_HOUSEHOLD_1_NAME = "household_1_name"
 CONF_HOUSEHOLD_1_POWER_ENTITY = "household_1_power_entity"
 CONF_HOUSEHOLD_1_INITIAL_UNITS = "household_1_initial_units"
+CONF_HOUSEHOLD_1_USER_ID = "household_1_user_id"
 
 CONF_HOUSEHOLD_2_NAME = "household_2_name"
 CONF_HOUSEHOLD_2_POWER_ENTITY = "household_2_power_entity"
 CONF_HOUSEHOLD_2_INITIAL_UNITS = "household_2_initial_units"
+CONF_HOUSEHOLD_2_USER_ID = "household_2_user_id"
 
 CONF_CURRENCY = "currency"
 CONF_LOW_BALANCE_THRESHOLD = "low_balance_threshold"
@@ -35,17 +37,29 @@ HOUSEHOLD_1_ID = "household_1"
 HOUSEHOLD_2_ID = "household_2"
 HOUSEHOLD_IDS = (HOUSEHOLD_1_ID, HOUSEHOLD_2_ID)
 
+# Voucher statuses
+STATUS_PENDING = "pending"
+STATUS_LOADED = "loaded"
+VOUCHER_STATUSES = (STATUS_PENDING, STATUS_LOADED)
+
 # Services
 SERVICE_RECORD_PURCHASE = "record_purchase"
+SERVICE_MARK_VOUCHER_LOADED = "mark_voucher_loaded"
 SERVICE_DELETE_PURCHASE = "delete_purchase"
 SERVICE_CALIBRATE_METER = "calibrate_meter"
 SERVICE_SET_BALANCE = "set_balance"
+
+# Events
+EVENT_VOUCHER_PENDING = f"{DOMAIN}_voucher_pending"
+EVENT_VOUCHER_LOADED = f"{DOMAIN}_voucher_loaded"
 
 # Service fields
 ATTR_HOUSEHOLD = "household"
 ATTR_UNITS = "units"
 ATTR_COST = "cost"
 ATTR_NOTE = "note"
+ATTR_TOKEN = "token"
+ATTR_STATUS = "status"
 ATTR_PURCHASE_ID = "purchase_id"
 ATTR_ACTUAL_METER_UNITS = "actual_meter_units"
 ATTR_SPLIT_MODE = "split_mode"

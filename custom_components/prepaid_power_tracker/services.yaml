@@ -1,6 +1,6 @@
 record_purchase:
-  name: Record Power Purchase
-  description: Credit purchased prepaid electricity units (kWh) to a household and add an entry to the purchase ledger. Automatically records the logged-in Home Assistant user.
+  name: Record Power Purchase / Submit Voucher
+  description: Record a prepaid electricity voucher either as 'pending' (awaiting physical entry into the main meter by Household 1) or 'loaded' (credits the household's balance immediately). Automatically records the logged-in Home Assistant user.
   fields:
     household:
       name: Household
@@ -25,6 +25,25 @@ record_purchase:
           step: 0.1
           unit_of_measurement: kWh
           mode: box
+    token:
+      name: Prepaid Voucher Token
+      description: Optional 20-digit prepaid electricity token (formatted automatically in groups of 4).
+      required: false
+      example: "1234 5678 9012 3456 7890"
+      selector:
+        text:
+    status:
+      name: Voucher Status
+      description: Use 'pending' if Household 1 still needs to type the token into the physical meter, or 'loaded' if it has already been loaded.
+      required: false
+      default: loaded
+      selector:
+        select:
+          options:
+            - label: Loaded on meter (credit balance now)
+              value: loaded
+            - label: Pending (awaiting meter entry)
+              value: pending
     cost:
       name: Cost
       description: Optional purchase amount (e.g., Rand).
@@ -37,20 +56,31 @@ record_purchase:
           step: 0.01
           mode: box
     note:
-      name: Note / Voucher Reference
-      description: Optional note or prepaid voucher reference.
+      name: Note / Reference
+      description: Optional note or reference.
       required: false
       example: "Eskom prepaid voucher"
       selector:
         text:
 
-delete_purchase:
-  name: Undo / Delete Purchase
-  description: Remove a purchase entry from the ledger and reverse its units and cost from that household's balance.
+mark_voucher_loaded:
+  name: Mark Pending Voucher as Loaded
+  description: Mark a pending voucher as loaded on the physical prepaid meter and credit its units to the purchasing household's balance.
   fields:
     purchase_id:
       name: Purchase ID
-      description: The 10-character ID of the purchase record to undo.
+      description: The 10-character ID of the pending voucher to mark loaded.
+      required: true
+      selector:
+        text:
+
+delete_purchase:
+  name: Undo / Cancel Purchase
+  description: Remove a purchase entry from the ledger. Reverses its units and cost if it was already loaded, or simply cancels it if pending.
+  fields:
+    purchase_id:
+      name: Purchase ID
+      description: The 10-character ID of the purchase record to undo or cancel.
       required: true
       selector:
         text:

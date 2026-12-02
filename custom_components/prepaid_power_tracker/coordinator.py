@@ -22,17 +22,23 @@ from .const import (
     CONF_HOUSEHOLD_1_INITIAL_UNITS,
     CONF_HOUSEHOLD_1_NAME,
     CONF_HOUSEHOLD_1_POWER_ENTITY,
+    CONF_HOUSEHOLD_1_USER_ID,
     CONF_HOUSEHOLD_2_INITIAL_UNITS,
     CONF_HOUSEHOLD_2_NAME,
     CONF_HOUSEHOLD_2_POWER_ENTITY,
+    CONF_HOUSEHOLD_2_USER_ID,
     CONF_LOW_BALANCE_THRESHOLD,
     DEFAULT_CURRENCY,
     DEFAULT_HOUSEHOLD_1_NAME,
     DEFAULT_HOUSEHOLD_2_NAME,
     DEFAULT_LOW_BALANCE_THRESHOLD,
+    EVENT_VOUCHER_LOADED,
+    EVENT_VOUCHER_PENDING,
     HEARTBEAT_INTERVAL_SECONDS,
     HOUSEHOLD_1_ID,
     HOUSEHOLD_2_ID,
+    STATUS_LOADED,
+    STATUS_PENDING,
     STORAGE_KEY,
     STORAGE_VERSION,
 )
@@ -77,7 +83,7 @@ class PrepaidPowerCoordinator:
 
     def _merged_config(self) -> dict[str, Any]:
         """Combine initial entry.data with user-updated entry.options."""
-        merged: dict[str, Any] = {
+        return {
             CONF_HOUSEHOLD_1_NAME: DEFAULT_HOUSEHOLD_1_NAME,
             CONF_HOUSEHOLD_2_NAME: DEFAULT_HOUSEHOLD_2_NAME,
             CONF_CURRENCY: DEFAULT_CURRENCY,
@@ -85,7 +91,6 @@ class PrepaidPowerCoordinator:
             **self.entry.data,
             **self.entry.options,
         }
-        return merged
 
     def get_power_entity(self, household_id: str) -> str | None:
         cfg = self._merged_config()
@@ -97,6 +102,18 @@ class PrepaidPowerCoordinator:
         entity_id = cfg.get(key)
         return str(entity_id) if entity_id else None
 
+    def get_user_household_map(self) -> dict[str, str]:
+        """Return {ha_user_id: household_id} for configured user assignments."""
+        cfg = self._merged_config()
+        mapping: dict[str, str] = {}
+        u1 = cfg.get(CONF_HOUSEHOLD_1_USER_ID)
+        u2 = cfg.get(CONF_HOUSEHOLD_2_USER_ID)
+        if u1:
+            mapping[str(u1)] = HOUSEHOLD_1_ID
+        if u2:
+            mapping[str(u2)] = HOUSEHOLD_2_ID
+        return mapping
+
     async def async_initialize(self) -> None:
         """Load persisted state and subscribe to meter power sensors."""
         stored = await self._store.async_load()
@@ -105,7 +122,6 @@ class PrepaidPowerCoordinator:
         now = dt_util.now()
         self.engine.check_month_rollover(now)
 
-        # Seed current readings from HA state machine
         entity_to_household: dict[str, str] = {}
         for hid in (HOUSEHOLD_1_ID, HOUSEHOLD_2_ID):
             entity_id = self.get_power_entity(hid)
@@ -143,7 +159,9 @@ class PrepaidPowerCoordinator:
         await self.async_save()
 
     @callback
-    def async_add_listener(self, update_callback: Callable[[], None]) -> Callable[[], None]:
+    def async_add_listener(
+        self, update_callback: Callable[[], None]
+    ) -> Callable[[], None]:
         """Register a sensor update listener."""
         self._listeners.append(update_callback)
 
@@ -197,6 +215,8 @@ class PrepaidPowerCoordinator:
         units: float,
         cost: float | None = None,
         note: str = "",
+        token: str = "",
+        status: str = STATUS_LOADED,
         submitted_by: str = "System",
         user_id: str | None = None,
     ) -> PurchaseRecord:
@@ -206,11 +226,35 @@ class PrepaidPowerCoordinator:
             now=dt_util.now(),
             cost=cost,
             note=note,
+            token=token,
+            status=status,
             submitted_by=submitted_by,
             user_id=user_id,
         )
         await self.async_save()
         self._async_notify_listeners()
+
+        event_name = (
+            EVENT_VOUCHER_PENDING
+            if record.status == STATUS_PENDING
+            else EVENT_VOUCHER_LOADED
+        )
+        self.hass.bus.async_fire(event_name, record.to_dict())
+        return record
+
+    async def async_mark_voucher_loaded(
+        self,
+        purchase_id: str,
+        loaded_by: str = "System",
+    ) -> PurchaseRecord:
+        record = self.engine.mark_voucher_loaded(
+            purchase_id=purchase_id,
+            now=dt_util.now(),
+            loaded_by=loaded_by,
+        )
+        await self.async_save()
+        self._async_notify_listeners()
+        self.hass.bus.async_fire(EVENT_VOUCHER_LOADED, record.to_dict())
         return record
 
     async def async_delete_purchase(self, purchase_id: str) -> PurchaseRecord:

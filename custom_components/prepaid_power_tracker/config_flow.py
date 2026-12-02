@@ -7,7 +7,7 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant import config_entries
-from homeassistant.core import callback
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import selector
 
 from .const import (
@@ -15,9 +15,11 @@ from .const import (
     CONF_HOUSEHOLD_1_INITIAL_UNITS,
     CONF_HOUSEHOLD_1_NAME,
     CONF_HOUSEHOLD_1_POWER_ENTITY,
+    CONF_HOUSEHOLD_1_USER_ID,
     CONF_HOUSEHOLD_2_INITIAL_UNITS,
     CONF_HOUSEHOLD_2_NAME,
     CONF_HOUSEHOLD_2_POWER_ENTITY,
+    CONF_HOUSEHOLD_2_USER_ID,
     CONF_LOW_BALANCE_THRESHOLD,
     DEFAULT_CURRENCY,
     DEFAULT_HOUSEHOLD_1_NAME,
@@ -29,6 +31,24 @@ from .const import (
 POWER_ENTITY_SELECTOR = selector.EntitySelector(
     selector.EntitySelectorConfig(domain="sensor", device_class="power")
 )
+
+
+async def _async_build_user_selector(hass: HomeAssistant) -> selector.SelectSelector:
+    """Build a dropdown of non-system Home Assistant users for household mapping."""
+    users = await hass.auth.async_get_users()
+    options: list[selector.SelectOptionDict] = [
+        selector.SelectOptionDict(value="", label="(None)")
+    ]
+    for user in users:
+        if not user.system_generated and user.is_active:
+            label = user.name or user.id
+            options.append(selector.SelectOptionDict(value=user.id, label=label))
+    return selector.SelectSelector(
+        selector.SelectSelectorConfig(
+            options=options,
+            mode=selector.SelectSelectorMode.DROPDOWN,
+        )
+    )
 
 
 class PrepaidPowerTrackerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
@@ -61,6 +81,8 @@ class PrepaidPowerTrackerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     data=user_input,
                 )
 
+        user_selector = await _async_build_user_selector(self.hass)
+
         schema = vol.Schema(
             {
                 vol.Required(
@@ -78,6 +100,7 @@ class PrepaidPowerTrackerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         mode=selector.NumberSelectorMode.BOX,
                     )
                 ),
+                vol.Optional(CONF_HOUSEHOLD_1_USER_ID, default=""): user_selector,
                 vol.Required(
                     CONF_HOUSEHOLD_2_NAME, default=DEFAULT_HOUSEHOLD_2_NAME
                 ): selector.TextSelector(),
@@ -93,6 +116,7 @@ class PrepaidPowerTrackerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         mode=selector.NumberSelectorMode.BOX,
                     )
                 ),
+                vol.Optional(CONF_HOUSEHOLD_2_USER_ID, default=""): user_selector,
                 vol.Optional(
                     CONF_CURRENCY, default=DEFAULT_CURRENCY
                 ): selector.TextSelector(),
@@ -124,7 +148,7 @@ class PrepaidPowerTrackerConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class PrepaidPowerTrackerOptionsFlow(config_entries.OptionsFlow):
-    """Handle options flow so sensors, names, or thresholds can be updated anytime."""
+    """Handle options flow so sensors, names, users, or thresholds can be updated anytime."""
 
     def __init__(self, config_entry: config_entries.ConfigEntry) -> None:
         self._config_entry = config_entry
@@ -145,6 +169,8 @@ class PrepaidPowerTrackerOptionsFlow(config_entries.OptionsFlow):
             else:
                 return self.async_create_entry(title="", data=user_input)
 
+        user_selector = await _async_build_user_selector(self.hass)
+
         schema_dict: dict[Any, Any] = {
             vol.Required(
                 CONF_HOUSEHOLD_1_NAME,
@@ -154,6 +180,10 @@ class PrepaidPowerTrackerOptionsFlow(config_entries.OptionsFlow):
                 CONF_HOUSEHOLD_1_POWER_ENTITY,
                 default=current.get(CONF_HOUSEHOLD_1_POWER_ENTITY),
             ): POWER_ENTITY_SELECTOR,
+            vol.Optional(
+                CONF_HOUSEHOLD_1_USER_ID,
+                default=current.get(CONF_HOUSEHOLD_1_USER_ID, ""),
+            ): user_selector,
             vol.Required(
                 CONF_HOUSEHOLD_2_NAME,
                 default=current.get(CONF_HOUSEHOLD_2_NAME, DEFAULT_HOUSEHOLD_2_NAME),
@@ -169,6 +199,13 @@ class PrepaidPowerTrackerOptionsFlow(config_entries.OptionsFlow):
             schema_dict[vol.Optional(CONF_HOUSEHOLD_2_POWER_ENTITY)] = (
                 POWER_ENTITY_SELECTOR
             )
+
+        schema_dict[
+            vol.Optional(
+                CONF_HOUSEHOLD_2_USER_ID,
+                default=current.get(CONF_HOUSEHOLD_2_USER_ID, ""),
+            )
+        ] = user_selector
 
         schema_dict[
             vol.Optional(
