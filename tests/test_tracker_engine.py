@@ -135,7 +135,7 @@ def test_monthly_rollover_archives_history_and_resets_monthly() -> None:
     engine.ingest_power(H1, 500.0, jan_t0)
     hh1 = engine.households[H1]
     assert hh1.current_month == "2027-01"
-    assert hh1.monthly_history["2026-12"] == pytest.approx(0.075)
+    assert hh1.monthly_history["2026-12"] == pytest.approx(0.08)
     assert hh1.monthly_kwh == pytest.approx(0.075)
     assert hh1.total_kwh == pytest.approx(0.15)
 

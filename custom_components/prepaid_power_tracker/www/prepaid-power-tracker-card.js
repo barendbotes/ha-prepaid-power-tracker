@@ -922,7 +922,7 @@ class PrepaidPowerTrackerCard extends HTMLElement {
             <div class="hh-meta">
               <span>This month: <strong>${formatNumber(hh.monthly_kwh, 2)} kWh</strong></span>
               <span>Live: <strong>${escapeHtml(liveW)}</strong></span>
-              <span>Bought: <strong>${formatNumber(hh.purchased_total_kwh, 1)} kWh</strong></span>
+              <span>Bought: <strong>${formatNumber(hh.purchased_total_kwh, 2)} kWh</strong></span>
               <span>Spent: <strong>${escapeHtml(currency)}${formatNumber(hh.purchased_total_cost, 2)}</strong></span>
             </div>
           </div>

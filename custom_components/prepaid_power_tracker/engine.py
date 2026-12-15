@@ -173,7 +173,7 @@ class PrepaidPowerEngine:
             hh.current_month = month_key
             return False
         if hh.current_month != month_key:
-            hh.monthly_history[hh.current_month] = round(hh.monthly_kwh, 4)
+            hh.monthly_history[hh.current_month] = round(hh.monthly_kwh, 2)
             if len(hh.monthly_history) > 24:
                 oldest_keys = sorted(hh.monthly_history.keys())[:-24]
                 for key in oldest_keys:
@@ -269,7 +269,7 @@ class PrepaidPowerEngine:
             timestamp=iso_now,
             household_id=household_id,
             household_name=hh.name,
-            units=round(units_val, 3),
+            units=round(units_val, 2),
             cost=None if cost_val is None else round(cost_val, 2),
             note=note.strip(),
             submitted_by=submitted_by,
@@ -389,13 +389,13 @@ class PrepaidPowerEngine:
 
         summary = {
             "timestamp": now.isoformat(timespec="seconds"),
-            "actual_meter_units": round(float(actual_meter_units), 3),
-            "previous_combined_units": round(tracked_combined, 3),
-            "drift_units": round(drift, 3),
+            "actual_meter_units": round(float(actual_meter_units), 2),
+            "previous_combined_units": round(tracked_combined, 2),
+            "drift_units": round(drift, 2),
             "split_mode": split_mode,
             "adjustments": {
-                HOUSEHOLD_1_ID: round(adj1, 3),
-                HOUSEHOLD_2_ID: round(adj2, 3),
+                HOUSEHOLD_1_ID: round(adj1, 2),
+                HOUSEHOLD_2_ID: round(adj2, 2),
             },
             "submitted_by": submitted_by,
         }
@@ -422,12 +422,12 @@ class PrepaidPowerEngine:
             return {
                 "next_household_id": h1.household_id,
                 "next_household_name": h1.name,
-                "difference_kwh": round(abs(diff), 3),
+                "difference_kwh": round(abs(diff), 2),
             }
         return {
             "next_household_id": h2.household_id,
             "next_household_name": h2.name,
-            "difference_kwh": round(abs(diff), 3),
+            "difference_kwh": round(abs(diff), 2),
         }
 
     def estimate_days_remaining(self, now: datetime) -> float | None:

@@ -98,7 +98,7 @@ class HouseholdRemainingUnitsSensor(PrepaidPowerBaseSensor):
     @property
     def native_value(self) -> float:
         return round(
-            self.coordinator.engine.households[self._household_id].remaining_units, 3
+            self.coordinator.engine.households[self._household_id].remaining_units, 2
         )
 
     @property
@@ -108,7 +108,7 @@ class HouseholdRemainingUnitsSensor(PrepaidPowerBaseSensor):
             "household_id": self._household_id,
             "household_name": hh.name,
             "power_entity": self.coordinator.get_power_entity(self._household_id),
-            "purchased_total_kwh": round(hh.purchased_total_kwh, 3),
+            "purchased_total_kwh": round(hh.purchased_total_kwh, 2),
             "purchased_total_cost": round(hh.purchased_total_cost, 2),
             "currency": self.coordinator.engine.currency,
             "last_power_w": hh.last_power_w,
@@ -139,7 +139,7 @@ class HouseholdMonthlyUsageSensor(PrepaidPowerBaseSensor):
     @property
     def native_value(self) -> float:
         return round(
-            self.coordinator.engine.households[self._household_id].monthly_kwh, 4
+            self.coordinator.engine.households[self._household_id].monthly_kwh, 2
         )
 
     @property
@@ -158,7 +158,7 @@ class HouseholdTotalUsageSensor(PrepaidPowerBaseSensor):
     _attr_device_class = SensorDeviceClass.ENERGY
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
-    _attr_suggested_display_precision = 3
+    _attr_suggested_display_precision = 2
     _attr_icon = "mdi:counter"
 
     def __init__(
@@ -176,7 +176,7 @@ class HouseholdTotalUsageSensor(PrepaidPowerBaseSensor):
     @property
     def native_value(self) -> float:
         return round(
-            self.coordinator.engine.households[self._household_id].total_kwh, 4
+            self.coordinator.engine.households[self._household_id].total_kwh, 2
         )
 
 
@@ -200,17 +200,17 @@ class NextToPaySensor(PrepaidPowerBaseSensor):
     def extra_state_attributes(self) -> dict[str, Any]:
         engine = self.coordinator.engine
         nxt = engine.get_next_to_pay()
-        combined = round(engine.combined_remaining_units, 3)
+        combined = round(engine.combined_remaining_units, 2)
         est_days = engine.estimate_days_remaining(dt_util.now())
 
         households_summary = {}
         for hid, hh in engine.households.items():
             households_summary[hid] = {
                 "name": hh.name,
-                "remaining_units": round(hh.remaining_units, 3),
-                "monthly_kwh": round(hh.monthly_kwh, 3),
-                "total_kwh": round(hh.total_kwh, 3),
-                "purchased_total_kwh": round(hh.purchased_total_kwh, 3),
+                "remaining_units": round(hh.remaining_units, 2),
+                "monthly_kwh": round(hh.monthly_kwh, 2),
+                "total_kwh": round(hh.total_kwh, 2),
+                "purchased_total_kwh": round(hh.purchased_total_kwh, 2),
                 "purchased_total_cost": round(hh.purchased_total_cost, 2),
                 "last_power_w": hh.last_power_w,
                 "power_entity": self.coordinator.get_power_entity(hid),
@@ -254,7 +254,7 @@ class CombinedRemainingUnitsSensor(PrepaidPowerBaseSensor):
 
     @property
     def native_value(self) -> float:
-        return round(self.coordinator.engine.combined_remaining_units, 3)
+        return round(self.coordinator.engine.combined_remaining_units, 2)
 
 
 class EstimatedDaysRemainingSensor(PrepaidPowerBaseSensor):
