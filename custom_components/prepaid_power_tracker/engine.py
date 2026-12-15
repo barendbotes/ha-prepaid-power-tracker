@@ -456,6 +456,12 @@ class PrepaidPowerEngine:
             "last_calibration": self.last_calibration,
         }
 
+    def reset_integration_anchors(self) -> None:
+        """Clear last power/timestamp anchors so startup never integrates across downtime."""
+        for hh in self.households.values():
+            hh.last_power_w = None
+            hh.last_update_ts = None
+
     def load_storage_dict(self, data: dict[str, Any] | None) -> None:
         if not data:
             return
@@ -469,3 +475,5 @@ class PrepaidPowerEngine:
             PurchaseRecord.from_dict(item) for item in data.get("purchases", [])
         ]
         self.last_calibration = data.get("last_calibration")
+        # Never integrate across power outages or HA restarts
+        self.reset_integration_anchors()

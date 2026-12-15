@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "prepaid_power_tracker"
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 
 STORAGE_KEY = f"{DOMAIN}.storage"
 STORAGE_VERSION = 1
@@ -68,6 +68,6 @@ SPLIT_MODE_PROPORTIONAL = "proportional"
 SPLIT_MODE_EQUAL = "equal"
 
 # Integration safety caps
-MAX_INTEGRATION_GAP_SECONDS = 86400  # 24h cap to prevent phantom spikes after long outages
+MAX_INTEGRATION_GAP_SECONDS = 300  # 5m cap (heartbeat is 60s) to prevent phantom blackout spikes
 MAX_LEDGER_ENTRIES = 200
 HEARTBEAT_INTERVAL_SECONDS = 60
